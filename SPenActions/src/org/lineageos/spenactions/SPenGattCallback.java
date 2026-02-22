@@ -12,6 +12,7 @@ import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothProfile;
 import android.content.Context;
+import android.content.Intent;
 import android.hardware.input.InputManager;
 import android.os.RemoteException;
 import android.os.SystemClock;
@@ -48,6 +49,7 @@ public class SPenGattCallback extends BluetoothGattCallback {
 
     private boolean mButtonHadGesture = false;
     private long mButtonDownTime = 0;
+    private boolean mCharging = false;
 
     public SPenGattCallback(SPenConnectionManager connectionManager, Context context) {
         mConnectionManager = connectionManager;
@@ -55,10 +57,22 @@ public class SPenGattCallback extends BluetoothGattCallback {
 
         mEnableCharacteristics = new ArrayList<>();
         mEnableCharacteristics.add(BATTERY_LEVEL);
+        mEnableCharacteristics.add(CHARGE_STATUS);
         mEnableCharacteristics.add(BUTTON_EVENT);
 
         mServiceUUID = UUID.fromString(
                 context.getResources().getString(R.string.config_sPenServiceUuid));
+    }
+
+    private void reportBatteryState(int level, boolean charging) {
+        SettingsUtils.setIntPreference(mContext, SettingsUtils.SPEN_BATTERY_VALUE, level);
+        SettingsUtils.setBooleanPreference(mContext, SettingsUtils.SPEN_BATTERY_CHARGING, charging);
+
+        Intent intent = new Intent(SettingsUtils.ACTION_SPEN_BATTERY_CHANGED);
+        intent.setPackage(mContext.getPackageName());
+        intent.putExtra(SettingsUtils.EXTRA_BATTERY_LEVEL, level);
+        intent.putExtra(SettingsUtils.EXTRA_BATTERY_CHARGING, charging);
+        mContext.sendBroadcast(intent);
     }
 
     @Override
@@ -73,6 +87,8 @@ public class SPenGattCallback extends BluetoothGattCallback {
             gatt.disconnect();
             gatt.close();
             Log.e(LOG_TAG, "SPen disconnected!");
+            mCharging = false;
+            reportBatteryState(-1, mCharging);
 
             try {
                 mConnectionManager.connect();
@@ -165,7 +181,14 @@ public class SPenGattCallback extends BluetoothGattCallback {
                 }
             }
         } else if (characteristic.getUuid().equals(BATTERY_LEVEL)) {
-            Log.i(LOG_TAG, "Battery level: " + characteristic.getValue()[0]);
+            int battery = characteristic.getValue()[0] & 0xFF;
+            Log.i(LOG_TAG, "Battery level: " + battery);
+            reportBatteryState(battery, mCharging);
+        } else if (characteristic.getUuid().equals(CHARGE_STATUS)) {
+            mCharging = (characteristic.getValue()[0] & 0xFF) != 0;
+            Log.i(LOG_TAG, "Battery charging: " + mCharging);
+            int battery = SettingsUtils.getIntPreference(mContext, SettingsUtils.SPEN_BATTERY_VALUE, -1);
+            reportBatteryState(battery, mCharging);
         } else {
             Log.e(LOG_TAG, "Unknown characteristic: " + characteristic.getUuid());
         }

@@ -18,6 +18,8 @@ import android.os.RemoteException;
 import android.os.ServiceManager;
 import android.util.Log;
 
+import org.lineageos.spenactions.settings.SettingsUtils;
+
 import vendor.samsung.hardware.spen.ISPen;
 
 public class SPenConnectionManager extends BroadcastReceiver {
@@ -36,6 +38,17 @@ public class SPenConnectionManager extends BroadcastReceiver {
                 ISPen.DESCRIPTOR + "/default"));
 
         context.registerReceiver(this, new IntentFilter(BluetoothDevice.ACTION_PAIRING_REQUEST));
+    }
+
+    private void reportBatteryState(int level, boolean charging) {
+        SettingsUtils.setIntPreference(mContext, SettingsUtils.SPEN_BATTERY_VALUE, level);
+        SettingsUtils.setBooleanPreference(mContext, SettingsUtils.SPEN_BATTERY_CHARGING, charging);
+
+        Intent intent = new Intent(SettingsUtils.ACTION_SPEN_BATTERY_CHANGED);
+        intent.setPackage(mContext.getPackageName());
+        intent.putExtra(SettingsUtils.EXTRA_BATTERY_LEVEL, level);
+        intent.putExtra(SettingsUtils.EXTRA_BATTERY_CHARGING, charging);
+        mContext.sendBroadcast(intent);
     }
 
     public void connect() throws RemoteException {
@@ -86,6 +99,7 @@ public class SPenConnectionManager extends BroadcastReceiver {
         }
 
         mSPenHAL.setCharging(false);
+        reportBatteryState(-1, false);
     }
 
     @Override

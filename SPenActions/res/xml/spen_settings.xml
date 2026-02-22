@@ -23,6 +23,13 @@
         android:summary="%s"
         android:dependency="spen_bluetooth_enable" />
 
+    <Preference
+        android:key="spen_battery_level"
+        android:title="@string/spen_battery_title"
+        android:summary="@string/spen_battery_not_connected"
+        android:selectable="false"
+        android:dependency="spen_bluetooth_enable" />
+
     <com.android.settingslib.widget.ActionButtonsPreference
         android:key="action_buttons"
         android:dependency="spen_bluetooth_enable" />
