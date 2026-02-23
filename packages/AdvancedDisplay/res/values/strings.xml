@@ -21,12 +21,17 @@
     <!-- Screen Preference -->
     <string name="category_screen_title">Screen</string>
     <string name="screen_colors_title">Colors</string>
+    <string name="fingerprint_title">Fingerprint</string>
 
     <!-- mDNIe -->
     <string name="mdnie_scenario_title_head">Scenario</string>
     <string name="mdnie_scenario_summary_head">Set the mDNIe scenario</string>
     <string name="mdnie_accessibility_title_head">Accessibility mode</string>
     <string name="mdnie_accessibility_summary_head">Set the mDNIe accessibility mode</string>
+
+    <!-- Fingerprint -->
+    <string name="udfps_disable_brightness_adjustment_title">Disable fingerprint brightness adjustment</string>
+    <string name="udfps_disable_brightness_adjustment_summary">Do not temporarily raise screen brightness while using the optical fingerprint sensor</string>
 
     <!-- Scenario names -->
     <string name="mdnie_scenario_ui">LineageOS (default)</string>

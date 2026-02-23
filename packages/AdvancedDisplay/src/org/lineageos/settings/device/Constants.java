@@ -19,4 +19,8 @@ package org.lineageos.settings.device;
 public class Constants {
     static final String KEY_MDNIE_SCENARIO = "mdnie_scenario";
     static final String KEY_MDNIE_ACCESSIBILITY = "mdnie_accessibility";
+    static final String KEY_UDFPS_DISABLE_BRIGHTNESS_ADJUSTMENT =
+            "udfps_disable_brightness_adjustment";
+    static final String SETTINGS_KEY_UDFPS_DISABLE_BRIGHTNESS_ADJUSTMENT =
+            "udfps_disable_brightness_adjustment";
 }

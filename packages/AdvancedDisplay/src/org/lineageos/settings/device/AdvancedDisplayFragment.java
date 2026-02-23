@@ -16,31 +16,41 @@
 
 package org.lineageos.settings.device;
 
-import android.content.res.Resources;
 import android.os.Bundle;
+import android.provider.Settings;
+
+import androidx.preference.Preference;
+import androidx.preference.SwitchPreferenceCompat;
 
 import com.android.settingslib.widget.SettingsBasePreferenceFragment;
 
 import org.lineageos.settings.device.R;
 
-import org.lineageos.internal.util.FileUtils;
-
-public class AdvancedDisplayFragment extends SettingsBasePreferenceFragment {
-    private mDNIeScenario mmDNIeScenario;
-    private mDNIeAccessibility mmDNIeAccessibility;
+public class AdvancedDisplayFragment extends SettingsBasePreferenceFragment
+        implements Preference.OnPreferenceChangeListener {
+    private SwitchPreferenceCompat mDisableUdfpsBrightnessAdjustment;
 
     @Override
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         setPreferencesFromResource(R.xml.screen_preferences, rootKey);
-        Resources res = getResources();
 
-        /* mDNIe */
-        mmDNIeScenario = (mDNIeScenario) findPreference(Constants.KEY_MDNIE_SCENARIO);
-        mmDNIeScenario.setEnabled(
-                FileUtils.isFileWritable(res.getString(R.string.mdnie_scenario_sysfs_file)));
+        mDisableUdfpsBrightnessAdjustment = findPreference(
+                Constants.KEY_UDFPS_DISABLE_BRIGHTNESS_ADJUSTMENT);
+        if (mDisableUdfpsBrightnessAdjustment != null) {
+            final boolean disabled = Settings.System.getInt(getContext().getContentResolver(),
+                    Constants.SETTINGS_KEY_UDFPS_DISABLE_BRIGHTNESS_ADJUSTMENT, 0) == 1;
+            mDisableUdfpsBrightnessAdjustment.setChecked(disabled);
+            mDisableUdfpsBrightnessAdjustment.setOnPreferenceChangeListener(this);
+        }
+    }
 
-        mmDNIeAccessibility = (mDNIeAccessibility) findPreference(Constants.KEY_MDNIE_ACCESSIBILITY);
-        mmDNIeAccessibility.setEnabled(
-                FileUtils.isFileWritable(res.getString(R.string.mdnie_accessibility_sysfs_file)));
+    @Override
+    public boolean onPreferenceChange(Preference preference, Object newValue) {
+        if (Constants.KEY_UDFPS_DISABLE_BRIGHTNESS_ADJUSTMENT.equals(preference.getKey())) {
+            final boolean disabled = (Boolean) newValue;
+            return Settings.System.putInt(getContext().getContentResolver(),
+                    Constants.SETTINGS_KEY_UDFPS_DISABLE_BRIGHTNESS_ADJUSTMENT, disabled ? 1 : 0);
+        }
+        return false;
     }
 }
