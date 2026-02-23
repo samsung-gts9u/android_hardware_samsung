@@ -16,6 +16,7 @@
 
 #include <dirent.h>
 #include <endian.h>
+#include <sys/stat.h>
 #include <thread>
 #include <fstream>
 
@@ -27,6 +28,26 @@ namespace android {
 namespace hardware {
 namespace biometrics {
 namespace fingerprint {
+
+namespace {
+constexpr const char* kFpPressStatePath = "/data/vendor/biometrics/fp_press_state";
+
+void writeFpPressStateFile(bool pressed) {
+    std::ofstream file(kFpPressStatePath, std::ios::out | std::ios::trunc);
+    if (!file.is_open()) {
+        LOG(WARNING) << "Failed to open " << kFpPressStatePath << " for press-state write";
+        return;
+    }
+    file << (pressed ? "1" : "0") << std::endl;
+    if (!file) {
+        LOG(WARNING) << "Failed to write press-state " << pressed << " to " << kFpPressStatePath;
+        return;
+    }
+    if (chmod(kFpPressStatePath, 0644) != 0) {
+        PLOG(WARNING) << "Failed to chmod 0644 " << kFpPressStatePath;
+    }
+}
+}  // namespace
 
 void onClientDeath(void* cookie) {
     LOG(INFO) << "FingerprintService has died";
@@ -54,6 +75,7 @@ Session::Session(LegacyHAL hal, int userId, std::shared_ptr<ISessionCallback> cb
     char filename[64];
     snprintf(filename, sizeof(filename), FINGERPRINT_DATA_DIR, userId);
     mHal.ss_fingerprint_set_active_group(userId, filename);
+    writeFpPressStateFile(false);
 }
 
 ndk::ScopedAStatus Session::generateChallenge() {
@@ -77,7 +99,6 @@ ndk::ScopedAStatus Session::revokeChallenge(int64_t challenge) {
 ndk::ScopedAStatus Session::enroll(const HardwareAuthToken& hat,
                                    std::shared_ptr<ICancellationSignal>* out) {
     LOG(INFO) << "enroll";
-
     if (FingerprintHalProperties::force_calibrate().value_or(false)) {
         mCaptureReady = false;
         mHal.request(SEM_REQUEST_FORCE_CBGE, 1);
@@ -105,7 +126,6 @@ ndk::ScopedAStatus Session::enroll(const HardwareAuthToken& hat,
 ndk::ScopedAStatus Session::authenticate(int64_t operationId,
                                          std::shared_ptr<ICancellationSignal>* out) {
     LOG(INFO) << "authenticate";
-
     int32_t error = mHal.ss_fingerprint_authenticate(operationId, mUserId);
     if (error) {
         LOG(ERROR) << "ss_fingerprint_authenticate failed: " << error;
@@ -201,6 +221,7 @@ ndk::ScopedAStatus Session::resetLockout(const HardwareAuthToken& /*hat*/) {
 
 ndk::ScopedAStatus Session::close() {
     LOG(INFO) << "close";
+    writeFpPressStateFile(false);
     mClosed = true;
     mCb->onSessionClosed();
     AIBinder_DeathRecipient_delete(mDeathRecipient);
@@ -215,6 +236,7 @@ ndk::ScopedAStatus Session::onPointerDown(int32_t /*pointerId*/, int32_t /*x*/, 
         mOpticalUdfps->enableMask();
         mMaskEnabled = true;
     }
+    writeFpPressStateFile(true);
 
     if (FingerprintHalProperties::request_touch_event().value_or(false)) {
         mHal.request(SEM_REQUEST_TOUCH_EVENT, 2);
@@ -231,6 +253,7 @@ ndk::ScopedAStatus Session::onPointerUp(int32_t /*pointerId*/) {
         mOpticalUdfps->disableMask();
         mMaskEnabled = false;
     }
+    writeFpPressStateFile(false);
 
     if (FingerprintHalProperties::request_touch_event().value_or(false)) {
         mHal.request(SEM_REQUEST_TOUCH_EVENT, 1);
@@ -277,6 +300,7 @@ ndk::ScopedAStatus Session::onContextChanged(const OperationContext& /*context*/
 }
 
 ndk::ScopedAStatus Session::onPointerCancelWithContext(const PointerContext& /*context*/) {
+    writeFpPressStateFile(false);
     return ndk::ScopedAStatus::ok();
 }
 
@@ -414,6 +438,11 @@ void Session::notify(const fingerprint_msg_t* msg) {
             int32_t vendorCode = 0;
             Error result = VendorErrorFilter(msg->data.error, &vendorCode);
             LOG(DEBUG) << "onError(" << static_cast<int>(result) << ")";
+            writeFpPressStateFile(false);
+            if (mOpticalUdfps && mMaskEnabled) {
+                mOpticalUdfps->disableMask();
+                mMaskEnabled = false;
+            }
             mCb->onError(result, vendorCode);
         } break;
         case FINGERPRINT_ACQUIRED: {
@@ -438,6 +467,13 @@ void Session::notify(const fingerprint_msg_t* msg) {
                        << ", rem=" << msg->data.enroll.samples_remaining << ")";
             mCb->onEnrollmentProgress(msg->data.enroll.finger.fid,
                                       msg->data.enroll.samples_remaining);
+            if (msg->data.enroll.samples_remaining == 0) {
+                writeFpPressStateFile(false);
+                if (mOpticalUdfps && mMaskEnabled) {
+                    mOpticalUdfps->disableMask();
+                    mMaskEnabled = false;
+                }
+            }
             break;
         case FINGERPRINT_TEMPLATE_REMOVED: {
             LOG(DEBUG) << "onRemove(fid=" << msg->data.removed.finger.fid
@@ -468,6 +504,10 @@ void Session::notify(const fingerprint_msg_t* msg) {
                 mLockoutTracker.addFailedAttempt();
                 checkSensorLockout();
             }
+            // Authentication result (success or failure) ends the current touch cycle from the
+            // perspective of SamsungBiometrics. Clear the press-state file so mask/boost do not
+            // remain active waiting for an additional non-sensor touch event.
+            writeFpPressStateFile(false);
         } break;
         case FINGERPRINT_TEMPLATE_ENUMERATING: {
             LOG(DEBUG) << "onEnumerate(fid=" << msg->data.enumerated.finger.fid
