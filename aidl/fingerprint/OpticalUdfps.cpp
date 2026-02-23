@@ -57,7 +57,6 @@ void OpticalUdfps::enableMask() {
 
 // Disables the fingerprint overlay mask
 void OpticalUdfps::disableMask() {
-    LOG(INFO) << "Disabling fingerprint green circle overlay.";
     set(FP_GREEN_CIRCLE_PATH, 0);
 }
 
