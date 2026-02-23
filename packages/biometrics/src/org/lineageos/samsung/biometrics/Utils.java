@@ -9,6 +9,7 @@ package org.lineageos.samsung.biometrics;
 import android.util.Slog;
 
 import java.io.File;
+import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -21,10 +22,15 @@ public class Utils {
             return null;
         }
         try (FileInputStream fileInputStream = new FileInputStream(file)) {
-            byte[] data = new byte[(int) file.length()];
-            fileInputStream.read(data);
-            fileInputStream.close();
-            return data;
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[256];
+            int read;
+            while ((read = fileInputStream.read(buf)) != -1) {
+                if (read > 0) {
+                    out.write(buf, 0, read);
+                }
+            }
+            return out.toByteArray();
         } catch (IOException e) {
             Slog.w(TAG, "failed to read file", e);
             return null;

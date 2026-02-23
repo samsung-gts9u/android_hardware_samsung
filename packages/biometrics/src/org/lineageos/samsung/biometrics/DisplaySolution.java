@@ -47,12 +47,14 @@ public class DisplaySolution {
                 + " , br_ctrl : " + brCtrl
                 + " , gamma : " + gamma);
 
-        float currentNits = currentBrightnessIndex >= 0.0f 
-                ? Float.parseFloat(mBrightnessNitsValueStringArray[(int) currentBrightnessIndex]) 
+        final int currentIndex = clampIndex((int) currentBrightnessIndex, mBrightnessNitsValueStringArray);
+        final int targetIndex = clampIndex((int) fingerPrintIndex, mBrightnessNitsValueStringArray);
+        float currentNits = currentIndex >= 0
+                ? parseFloatOrDefault(mBrightnessNitsValueStringArray[currentIndex], -1.0f)
                 : -1.0f;
 
-        float targetNits = fingerPrintIndex >= 0.0f 
-                ? Float.parseFloat(mBrightnessNitsValueStringArray[(int) fingerPrintIndex]) 
+        float targetNits = targetIndex >= 0
+                ? parseFloatOrDefault(mBrightnessNitsValueStringArray[targetIndex], -1.0f)
                 : -1.0f;
 
         Log.i(TAG, "calculateAlphaBlendingValue() currentNits : " + currentNits 
@@ -60,7 +62,7 @@ public class DisplaySolution {
                 + " , br_ctrl : " + brCtrl 
                 + " , gamma : " + gamma);
 
-        if (targetNits == 0) return 0.0f;
+        if (targetNits <= 0.0f || currentNits < 0.0f) return 0.0f;
 
         double base = (currentNits * brCtrl) / targetNits;
         double exponent = 1.0f / gamma;
@@ -70,8 +72,14 @@ public class DisplaySolution {
 
     public final float getFingerPrintBacklightValue(int requiredNits) {
         for (int i = 0; i < mBrightnessNitsValueStringArray.length; i++) {
-            
-            int thresholdNits = Integer.parseInt(mBrightnessNitsValueStringArray[i]);
+            int thresholdNits;
+            try {
+                thresholdNits = Integer.parseInt(mBrightnessNitsValueStringArray[i]);
+            } catch (NumberFormatException e) {
+                Log.w(TAG, "Skipping invalid nits threshold at index " + i + ": "
+                        + mBrightnessNitsValueStringArray[i]);
+                continue;
+            }
             
             if (requiredNits <= thresholdNits) {
                 float backlightValue = Float.parseFloat(mBrightnessBacklightValueStringArray[i]);
@@ -85,5 +93,20 @@ public class DisplaySolution {
         }
         
         return -1.0f;
+    }
+
+    private static float parseFloatOrDefault(String value, float def) {
+        try {
+            return Float.parseFloat(value);
+        } catch (Throwable t) {
+            return def;
+        }
+    }
+
+    private static int clampIndex(int index, String[] values) {
+        if (values == null || values.length == 0) return -1;
+        if (index < 0) return -1;
+        if (index >= values.length) return values.length - 1;
+        return index;
     }
 }

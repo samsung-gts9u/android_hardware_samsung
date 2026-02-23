@@ -19,6 +19,7 @@ public class DisplayStateListener {
 
     public interface OnDisplayStateChangedListener {
         void onDisplayStateChanged(int displayState);
+        default void onHardwareIgnoreTouchesChanged(boolean shouldIgnore) {}
     }
 
     private final Context mContext;
@@ -43,6 +44,7 @@ public class DisplayStateListener {
                 @Override
                 public void onHardwareIgnoreTouchesChanged(boolean shouldIgnore) {
                     Log.i(TAG, "Hardware ignore touches changed: " + shouldIgnore);
+                    mListener.onHardwareIgnoreTouchesChanged(shouldIgnore);
                 }
             };
 

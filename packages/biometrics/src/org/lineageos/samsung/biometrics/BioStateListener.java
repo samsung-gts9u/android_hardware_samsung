@@ -22,6 +22,7 @@ public class BioStateListener {
 
     public interface OnBiometricStateChangedListener {
         void onBiometricStateChanged(int newState);
+        default void onBiometricAction(int action) {}
     }
 
     @NonNull
@@ -62,6 +63,7 @@ public class BioStateListener {
                 @Override
                 public void onBiometricAction(@BiometricStateListener.Action int action) {
                     Log.d(TAG, "onBiometricAction " + action);
+                    mListenerCallback.onBiometricAction(action);
                 }
             };
         }
